@@ -1,0 +1,373 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>Data Collector</title>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;600&family=IBM+Plex+Sans:wght@300;400;600&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #0f0f0f;
+    --surface: #1a1a1a;
+    --border: #2a2a2a;
+    --accent: #c8f135;
+    --accent2: #3bf0a0;
+    --text: #e8e8e8;
+    --muted: #666;
+    --danger: #ff4d4d;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { font-family: 'IBM Plex Sans', sans-serif; background: var(--bg); color: var(--text); min-height: 100vh; padding: 40px 32px; }
+  header { display: flex; align-items: flex-end; gap: 16px; margin-bottom: 48px; border-bottom: 1px solid var(--border); padding-bottom: 24px; }
+  .logo { font-family: 'IBM Plex Mono', monospace; font-size: 22px; font-weight: 600; color: var(--accent); letter-spacing: -0.5px; }
+  .logo span { color: var(--muted); font-weight: 400; }
+  .subtitle { font-size: 13px; color: var(--muted); margin-bottom: 3px; font-family: 'IBM Plex Mono', monospace; }
+  .main { display: grid; grid-template-columns: 1fr 1fr; gap: 24px; max-width: 1100px; }
+  .card { background: var(--surface); border: 1px solid var(--border); border-radius: 4px; padding: 28px; }
+  .card-title { font-family: 'IBM Plex Mono', monospace; font-size: 11px; font-weight: 600; letter-spacing: 2px; text-transform: uppercase; color: var(--muted); margin-bottom: 20px; }
+  .drop-zone { border: 1.5px dashed var(--border); border-radius: 4px; padding: 40px 20px; text-align: center; cursor: pointer; transition: all 0.2s; }
+  .drop-zone:hover, .drop-zone.drag-over { border-color: var(--accent); background: rgba(200,241,53,0.04); }
+  .drop-zone input { display: none; }
+  .drop-icon { font-size: 32px; margin-bottom: 12px; display: block; }
+  .drop-text { font-size: 14px; color: var(--muted); line-height: 1.6; }
+  .drop-text strong { color: var(--accent); }
+  .file-list { margin-top: 16px; display: flex; flex-direction: column; gap: 6px; max-height: 220px; overflow-y: auto; }
+  .file-item { display: flex; align-items: center; justify-content: space-between; background: var(--bg); border: 1px solid var(--border); border-radius: 3px; padding: 8px 12px; font-size: 12px; font-family: 'IBM Plex Mono', monospace; animation: slideIn 0.15s ease; }
+  @keyframes slideIn { from { opacity: 0; transform: translateY(-4px); } to { opacity: 1; transform: translateY(0); } }
+  .file-name { color: var(--text); flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .file-size { color: var(--muted); margin: 0 10px; flex-shrink: 0; }
+  .file-remove { color: var(--muted); cursor: pointer; font-size: 16px; line-height: 1; flex-shrink: 0; transition: color 0.15s; }
+  .file-remove:hover { color: var(--danger); }
+  .collect-btn { margin-top: 20px; width: 100%; padding: 14px; background: var(--accent); color: #000; border: none; border-radius: 3px; font-family: 'IBM Plex Mono', monospace; font-size: 13px; font-weight: 600; letter-spacing: 1px; cursor: pointer; transition: all 0.2s; text-transform: uppercase; }
+  .collect-btn:hover:not(:disabled) { background: #d8ff45; transform: translateY(-1px); }
+  .collect-btn:disabled { opacity: 0.4; cursor: not-allowed; transform: none; }
+  .progress-wrap { margin-top: 16px; display: none; }
+  .progress-bar-bg { background: var(--border); border-radius: 2px; height: 3px; overflow: hidden; }
+  .progress-bar { height: 100%; background: var(--accent); width: 0%; transition: width 0.3s ease; }
+  .progress-text { font-family: 'IBM Plex Mono', monospace; font-size: 11px; color: var(--muted); margin-top: 6px; }
+  .results-card { grid-column: 1 / -1; }
+  .stats-row { display: flex; gap: 24px; margin-bottom: 24px; flex-wrap: wrap; }
+  .stat { background: var(--bg); border: 1px solid var(--border); border-radius: 3px; padding: 14px 20px; flex: 1; min-width: 120px; }
+  .stat-num { font-family: 'IBM Plex Mono', monospace; font-size: 28px; font-weight: 600; color: var(--accent); line-height: 1; }
+  .stat-label { font-size: 11px; color: var(--muted); margin-top: 4px; text-transform: uppercase; letter-spacing: 1px; }
+  .company-grid { display: flex; flex-direction: column; gap: 8px; max-height: 400px; overflow-y: auto; }
+  .company-row { display: flex; align-items: center; gap: 12px; background: var(--bg); border: 1px solid var(--border); border-radius: 3px; padding: 12px 16px; animation: slideIn 0.2s ease; }
+  .company-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--accent2); flex-shrink: 0; }
+  .company-name { font-family: 'IBM Plex Mono', monospace; font-size: 13px; font-weight: 600; flex: 1; }
+  .company-count { font-size: 11px; color: var(--muted); font-family: 'IBM Plex Mono', monospace; margin-right: 8px; }
+  .dl-btn { padding: 5px 12px; background: transparent; border: 1px solid var(--accent); color: var(--accent); border-radius: 2px; font-family: 'IBM Plex Mono', monospace; font-size: 11px; cursor: pointer; transition: all 0.15s; white-space: nowrap; }
+  .dl-btn:hover { background: var(--accent); color: #000; }
+  .dl-all-btn { margin-top: 16px; padding: 12px 24px; background: transparent; border: 1px solid var(--accent2); color: var(--accent2); border-radius: 3px; font-family: 'IBM Plex Mono', monospace; font-size: 12px; font-weight: 600; cursor: pointer; transition: all 0.2s; letter-spacing: 1px; text-transform: uppercase; }
+  .dl-all-btn:hover { background: var(--accent2); color: #000; }
+  .dl-master-btn { border-color: var(--accent) !important; color: var(--accent) !important; }
+  .dl-master-btn:hover { background: var(--accent) !important; color: #000 !important; }
+  .hidden { display: none !important; }
+  .log { margin-top: 12px; font-family: 'IBM Plex Mono', monospace; font-size: 11px; color: var(--muted); max-height: 80px; overflow-y: auto; line-height: 1.8; }
+  .log .ok  { color: var(--accent2); }
+  .log .err { color: var(--danger); }
+  .badge { display: inline-block; background: rgba(200,241,53,0.12); color: var(--accent); font-family: 'IBM Plex Mono', monospace; font-size: 10px; padding: 2px 7px; border-radius: 2px; margin-left: 6px; vertical-align: middle; }
+  ::-webkit-scrollbar { width: 4px; }
+  ::-webkit-scrollbar-track { background: transparent; }
+  ::-webkit-scrollbar-thumb { background: var(--border); border-radius: 2px; }
+</style>
+</head>
+<body>
+
+<header>
+  <div>
+    <div class="logo">data<span>.</span>collector</div>
+  </div>
+  <div class="subtitle">Excel → grouped output by company · data persists between sessions</div>
+</header>
+
+<div class="main">
+
+  <!-- LEFT: File picker -->
+  <div class="card">
+    <div class="card-title">01 — Pick Files to Add / Update</div>
+    <div class="drop-zone" id="dropZone" onclick="document.getElementById('fileInput').click()">
+      <input type="file" id="fileInput" multiple accept=".xlsx,.xls">
+      <span class="drop-icon">📂</span>
+      <div class="drop-text">
+        <strong>Click to choose files</strong><br>
+        or drag & drop Excel files here<br>
+        <span style="font-size:11px;margin-top:4px;display:block;">New files are added · existing files are updated</span>
+      </div>
+    </div>
+    <div class="file-list" id="fileList"></div>
+    <div class="progress-wrap" id="progressWrap">
+      <div class="progress-bar-bg"><div class="progress-bar" id="progressBar"></div></div>
+      <div class="progress-text" id="progressText"></div>
+    </div>
+    <div class="log" id="log"></div>
+  </div>
+
+  <!-- RIGHT: Info + actions -->
+  <div class="card" style="display:flex;flex-direction:column;justify-content:space-between;">
+    <div>
+      <div class="card-title">02 — Collect & Export</div>
+      <p style="font-size:13px;color:var(--muted);line-height:1.7;margin-bottom:20px;">
+        Pick only the files you want to <strong style="color:var(--text)">add or update</strong>.<br>
+        Already-collected data stays saved — only the files you pick get refreshed.<br><br>
+        Each company gets its own Excel file. A master file has everything.
+      </p>
+      <div style="background:var(--bg);border:1px solid var(--border);border-radius:3px;padding:14px 16px;font-size:12px;color:var(--muted);font-family:'IBM Plex Mono',monospace;line-height:1.9;">
+        <div>📌 Company name from <strong style="color:var(--text)">C2</strong></div>
+        <div>📊 Total from <strong style="color:var(--text)">B35</strong> · B36 · B37 · H35 · I19</div>
+        <div>💾 Data saved automatically between sessions</div>
+        <div>🗑 <span id="clearLink" onclick="clearAll()" style="color:var(--danger);cursor:pointer;text-decoration:underline;">Clear all saved data</span></div>
+      </div>
+    </div>
+    <button class="collect-btn" id="collectBtn" onclick="collect()" disabled>
+      ⚡ Collect / Update Data
+    </button>
+  </div>
+
+  <!-- RESULTS -->
+  <div class="card results-card hidden" id="resultsCard">
+    <div class="card-title">03 — All Collected Data <span id="lastUpdated" style="color:var(--muted);font-size:10px;font-weight:400;letter-spacing:0;text-transform:none;margin-left:8px;"></span></div>
+    <div class="stats-row" id="statsRow"></div>
+    <div class="company-grid" id="companyGrid"></div>
+    <div style="margin-top:16px;display:flex;gap:10px;flex-wrap:wrap;">
+      <button class="dl-all-btn dl-master-btn" onclick="downloadMaster()">⬇ Download Master File</button>
+      <button class="dl-all-btn" onclick="downloadAllCompanies()">⬇ Download All Company Files</button>
+    </div>
+  </div>
+
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<script>
+  /*
+    collectedData is a map: key = "filename::sheetname" -> row object
+    Stored in localStorage as small JSON (cell values only, no binaries)
+    When user picks files:
+      - existing keys for that file are overwritten (update)
+      - new keys are added (add)
+      - keys for files NOT picked are left alone (persist)
+  */
+
+  // Load persisted data
+  let dataMap = JSON.parse(localStorage.getItem('dataMap') || '{}');
+  let selectedFiles = new Map();
+
+  const fileInput  = document.getElementById('fileInput');
+  const fileListEl = document.getElementById('fileList');
+  const collectBtn = document.getElementById('collectBtn');
+  const dropZone   = document.getElementById('dropZone');
+  const logEl      = document.getElementById('log');
+
+  // Show existing data on load
+  renderResults();
+
+  // ── Drag & drop ────────────────────────────────────────────────────────────
+  dropZone.addEventListener('dragover', e => { e.preventDefault(); dropZone.classList.add('drag-over'); });
+  dropZone.addEventListener('dragleave', () => dropZone.classList.remove('drag-over'));
+  dropZone.addEventListener('drop', e => {
+    e.preventDefault();
+    dropZone.classList.remove('drag-over');
+    addFiles(Array.from(e.dataTransfer.files).filter(f => f.name.match(/\.xlsx?$/i)));
+  });
+
+  fileInput.addEventListener('change', function() {
+    addFiles(Array.from(this.files));
+    this.value = '';
+  });
+
+  function addFiles(files) {
+    files.forEach(f => selectedFiles.set(f.name, f));
+    renderFileList();
+  }
+
+  function removeFile(name) {
+    selectedFiles.delete(name);
+    renderFileList();
+  }
+
+  function renderFileList() {
+    fileListEl.innerHTML = '';
+    selectedFiles.forEach((file, name) => {
+      const size = (file.size / 1024).toFixed(0) + ' KB';
+      // Check if this file already has data (update vs new)
+      const existing = Object.keys(dataMap).some(k => k.startsWith(name + '::'));
+      const badge = existing ? '<span class="badge">UPDATE</span>' : '<span class="badge" style="background:rgba(59,240,160,0.12);color:var(--accent2)">NEW</span>';
+      const div = document.createElement('div');
+      div.className = 'file-item';
+      div.innerHTML = `
+        <span class="file-name" title="${esc(name)}">${esc(name)}${badge}</span>
+        <span class="file-size">${size}</span>
+        <span class="file-remove" onclick="removeFile('${esc(name)}')">✕</span>`;
+      fileListEl.appendChild(div);
+    });
+    collectBtn.disabled = selectedFiles.size === 0;
+  }
+
+  // ── Collect ────────────────────────────────────────────────────────────────
+  function collect() {
+    if (!selectedFiles.size) return;
+
+    logEl.innerHTML = '';
+    collectBtn.disabled = true;
+
+    const files = Array.from(selectedFiles.values());
+    const total = files.length;
+    let done = 0, errors = 0;
+
+    const progressWrap = document.getElementById('progressWrap');
+    const progressBar  = document.getElementById('progressBar');
+    const progressText = document.getElementById('progressText');
+    progressWrap.style.display = 'block';
+    progressBar.style.width = '0%';
+
+    function tick(fileName, ok, msg) {
+      done++;
+      progressBar.style.width = Math.round((done / total) * 100) + '%';
+      progressText.textContent = `Processing ${done} / ${total}`;
+      const line = document.createElement('div');
+      line.className = ok ? 'ok' : 'err';
+      line.textContent = (ok ? '✓ ' : '✗ ') + fileName + (msg ? ' — ' + msg : '');
+      logEl.appendChild(line);
+      logEl.scrollTop = logEl.scrollHeight;
+      if (done === total) finish();
+    }
+
+    files.forEach(file => {
+      const reader = new FileReader();
+      reader.onload = ev => {
+        try {
+          const bytes = new Uint8Array(ev.target.result);
+          const wb    = XLSX.read(bytes, { type: 'array' });
+
+          // Remove old keys for this file first (clean update)
+          Object.keys(dataMap).forEach(k => {
+            if (k.startsWith(file.name + '::')) delete dataMap[k];
+          });
+
+          // Add fresh data for each sheet
+          wb.SheetNames.forEach(sheet => {
+            const key = file.name + '::' + sheet;
+            const ws  = wb.Sheets[sheet];
+            dataMap[key] = {
+              file:    file.name,
+              sheet:   sheet,
+              company: ws['C2'] ? String(ws['C2'].v).trim() : '(no company)',
+              b35: ws['B35'] ? ws['B35'].v : 0,
+              b36: ws['B36'] ? ws['B36'].v : 0,
+              b37: ws['B37'] ? ws['B37'].v : 0,
+              h35: ws['H35'] ? ws['H35'].v : 0,
+              i19: ws['I19'] ? ws['I19'].v : 0,
+            };
+          });
+
+          tick(file.name, true);
+        } catch(e) {
+          errors++;
+          tick(file.name, false, 'Could not read');
+        }
+      };
+      reader.onerror = () => { errors++; tick(file.name, false, 'Read error'); };
+      reader.readAsArrayBuffer(file);
+    });
+
+    function finish() {
+      // Save to localStorage
+      localStorage.setItem('dataMap', JSON.stringify(dataMap));
+      localStorage.setItem('lastUpdated', new Date().toLocaleString());
+      collectBtn.disabled = false;
+      progressText.textContent = `Done — ${total - errors} updated, ${errors} failed.`;
+      selectedFiles.clear();
+      renderFileList();
+      renderResults();
+    }
+  }
+
+  // ── Render results ─────────────────────────────────────────────────────────
+  function renderResults() {
+    const allRows = Object.values(dataMap);
+    if (!allRows.length) {
+      document.getElementById('resultsCard').classList.add('hidden');
+      return;
+    }
+
+    document.getElementById('resultsCard').classList.remove('hidden');
+
+    const lastUpdated = localStorage.getItem('lastUpdated') || '';
+    document.getElementById('lastUpdated').textContent = lastUpdated ? 'Last updated: ' + lastUpdated : '';
+
+    // Group by company
+    const groups = {};
+    allRows.forEach(r => {
+      if (!groups[r.company]) groups[r.company] = [];
+      groups[r.company].push(r);
+    });
+
+    const statsEl = document.getElementById('statsRow');
+    statsEl.innerHTML = `
+      <div class="stat"><div class="stat-num">${new Set(allRows.map(r=>r.file)).size}</div><div class="stat-label">Files</div></div>
+      <div class="stat"><div class="stat-num">${allRows.length}</div><div class="stat-label">Sheets</div></div>
+      <div class="stat"><div class="stat-num">${Object.keys(groups).length}</div><div class="stat-label">Companies</div></div>
+    `;
+
+    const gridEl = document.getElementById('companyGrid');
+    gridEl.innerHTML = '';
+    Object.keys(groups).sort().forEach(company => {
+      const rows = groups[company];
+      const div = document.createElement('div');
+      div.className = 'company-row';
+      div.innerHTML = `
+        <div class="company-dot"></div>
+        <div class="company-name">${esc(company)}</div>
+        <div class="company-count">${rows.length} sheet${rows.length !== 1 ? 's' : ''}</div>
+        <button class="dl-btn" onclick="downloadCompany('${esc(company)}')">⬇ Download</button>`;
+      gridEl.appendChild(div);
+    });
+  }
+
+  // ── Export ─────────────────────────────────────────────────────────────────
+  const HEADERS = ['File', 'Sheet', 'Company', 'Total (B35)', 'B36', 'B37', 'Sum1 (H35)', 'Sum2 (I19)'];
+
+  function rowsToAoa(rows) {
+    return [HEADERS, ...rows.map(r => [r.file, r.sheet, r.company, r.b35, r.b36, r.b37, r.h35, r.i19])];
+  }
+
+  function downloadMaster() {
+    const allRows = Object.values(dataMap);
+    if (!allRows.length) return;
+    const wb = XLSX.utils.book_new();
+    const groups = {};
+    allRows.forEach(r => { if (!groups[r.company]) groups[r.company] = []; groups[r.company].push(r); });
+    Object.keys(groups).sort().forEach(company => {
+      const name = company.replace(/[:\\\/\?\*\[\]]/g, '').substring(0, 31) || 'Sheet1';
+      XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(rowsToAoa(groups[company])), name);
+    });
+    XLSX.writeFile(wb, 'Master_Data.xlsx');
+  }
+
+  function downloadCompany(company) {
+    const rows = Object.values(dataMap).filter(r => r.company === company);
+    const wb   = XLSX.utils.book_new();
+    XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(rowsToAoa(rows)), 'Data');
+    XLSX.writeFile(wb, company.replace(/[<>:"\/\\|?*]/g, '_') + '.xlsx');
+  }
+
+  function downloadAllCompanies() {
+    const groups = {};
+    Object.values(dataMap).forEach(r => { if (!groups[r.company]) groups[r.company] = []; groups[r.company].push(r); });
+    Object.keys(groups).forEach(company => downloadCompany(company));
+  }
+
+  function clearAll() {
+    if (!confirm('Clear all saved data?')) return;
+    dataMap = {};
+    localStorage.removeItem('dataMap');
+    localStorage.removeItem('lastUpdated');
+    selectedFiles.clear();
+    renderFileList();
+    renderResults();
+  }
+
+  function esc(s) {
+    return String(s||'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+  }
+</script>
+</body>
+</html>
